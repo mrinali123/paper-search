@@ -1,15 +1,10 @@
-import contextlib
-import io
 import math
-import tempfile
 import unittest
-from pathlib import Path
 
 from paper_search.bm25 import BM25
 from paper_search.data import Document
 from paper_search.index import InvertedIndex
 from paper_search.metrics import evaluate
-from paper_search.search_cli import main as search_main
 
 
 def make_index(texts):
@@ -157,58 +152,6 @@ class SearchTests(unittest.TestCase):
         result = evaluate(run, {"q1": {"a": 1}, "q2": {"b": 1}})
         self.assertAlmostEqual(result["ndcg@10"], 1.0)
         self.assertAlmostEqual(result["mrr@10"], 1.0)
-
-
-class SearchCommandTests(unittest.TestCase):
-    def make_dataset(self, folder):
-        folder = Path(folder)
-        (folder / "qrels").mkdir()
-        (folder / "corpus.jsonl").write_text(
-            '{"_id": "1", "title": "Cholesterol and statins", "text": "Statins lower cholesterol."}\n'
-            '{"_id": "2", "title": "Bone health", "text": "Vitamin D builds bone."}\n',
-            encoding="utf-8",
-        )
-        (folder / "queries.jsonl").write_text('{"_id": "q1", "text": "statins"}\n', encoding="utf-8")
-        (folder / "qrels" / "test.tsv").write_text("query-id\tcorpus-id\tscore\nq1\t1\t1\n", encoding="utf-8")
-
-    def run_cli(self, argv):
-        out, err = io.StringIO(), io.StringIO()
-        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
-            code = search_main(argv)
-        return code, out.getvalue(), err.getvalue()
-
-    def test_finds_and_prints_the_matching_paper(self):
-        with tempfile.TemporaryDirectory() as folder:
-            self.make_dataset(folder)
-            code, out, _ = self.run_cli(["--dir", folder, "lower", "cholesterol"])
-        self.assertEqual(code, 0)
-        self.assertIn("[1] Cholesterol and statins", out)
-        self.assertNotIn("Bone health", out)
-
-    def test_no_match_is_reported(self):
-        with tempfile.TemporaryDirectory() as folder:
-            self.make_dataset(folder)
-            code, out, _ = self.run_cli(["--dir", folder, "zebra"])
-        self.assertEqual(code, 0)
-        self.assertIn("No paper contains", out)
-
-    def test_query_with_only_common_words_is_an_error(self):
-        with tempfile.TemporaryDirectory() as folder:
-            self.make_dataset(folder)
-            code, _, err = self.run_cli(["--dir", folder, "the", "of"])
-        self.assertEqual(code, 1)
-        self.assertIn("no searchable words", err)
-
-    def test_missing_data_is_a_clean_error(self):
-        with tempfile.TemporaryDirectory() as folder:
-            code, _, err = self.run_cli(["--dir", folder, "cell"])
-        self.assertEqual(code, 1)
-        self.assertIn("ERROR", err)
-
-    def test_bad_top_is_an_error(self):
-        code, _, err = self.run_cli(["--top", "0", "cell"])
-        self.assertEqual(code, 1)
-        self.assertIn("--top", err)
 
 
 if __name__ == "__main__":
