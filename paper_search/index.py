@@ -10,6 +10,10 @@ What is stored (everything BM25 needs, nothing else):
   doc_length[doc]  how many tokens the document has
   num_docs         number of documents
   avg_doc_length   mean of the document lengths
+  tokenizer        the function that turned the documents into tokens
+
+The index keeps its tokenizer because queries must be tokenized the same way
+the documents were. BM25 reads it from here, so the two cannot differ.
 
 Document frequency (df) is the number of documents that contain the term, which
 is simply the length of its postings.
@@ -23,9 +27,10 @@ from paper_search.tokenizer import tokenize
 
 
 class InvertedIndex:
-    def __init__(self, postings, doc_lengths):
+    def __init__(self, postings, doc_lengths, tokenizer=tokenize):
         self._postings = postings
         self._doc_lengths = doc_lengths
+        self.tokenizer = tokenizer
         total = sum(doc_lengths.values())
         self.avg_doc_length = total / len(doc_lengths)
 
@@ -42,7 +47,7 @@ class InvertedIndex:
             for term, frequency in Counter(tokens).items():
                 postings.setdefault(term, []).append((doc_id, frequency))
         frozen = {term: tuple(entries) for term, entries in postings.items()}
-        return cls(frozen, doc_lengths)
+        return cls(frozen, doc_lengths, tokenizer)
 
     @property
     def num_docs(self):

@@ -34,14 +34,12 @@ import heapq
 import math
 from collections import Counter
 
-from paper_search.tokenizer import tokenize
-
 DEFAULT_K1 = 1.2
 DEFAULT_B = 0.75
 
 
 class BM25:
-    def __init__(self, index, k1=DEFAULT_K1, b=DEFAULT_B, tokenizer=tokenize):
+    def __init__(self, index, k1=DEFAULT_K1, b=DEFAULT_B):
         if k1 < 0:
             raise ValueError(f"k1 must not be negative, got {k1}")
         if not 0 <= b <= 1:
@@ -49,7 +47,8 @@ class BM25:
         self.index = index
         self.k1 = k1
         self.b = b
-        self.tokenizer = tokenizer
+        # Queries are tokenized exactly like the documents were: the index knows how.
+        self.tokenizer = index.tokenizer
 
     def idf(self, term):
         df = self.index.doc_freq(term)
