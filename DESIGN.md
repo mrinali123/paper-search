@@ -25,3 +25,11 @@
 - Bad input raises an error (duplicate ids, a query with no relevant document, a run missing queries) instead of scoring zero, so a bug cannot silently produce a wrong number.
 - Verified two ways: hand-worked examples in the tests, and a one-off comparison against scikit-learn's nDCG on 3,000 random cases (largest difference 4e-16). scikit-learn is not a project dependency.
 - Per-query values are available (evaluate_per_query), needed later for tuning on train queries and for significance tests.
+
+## Step 3: tokenizer
+
+- One tokenizer for both documents and queries, so words match. Steps: Unicode NFKC normalisation, casefold, keep runs of letters and digits, drop English stop words.
+- Hyphens and dots split tokens ("IL-6" becomes "il", "6"). Simple and applied equally to both sides, so matching still works. Cost: a few science-specific tokens lose some precision.
+- Negations (no, not, nor) are kept: the queries are claims and "not" can flip the meaning.
+- No stemming yet. It will be added as a separate step so its effect on nDCG can be measured on its own.
+- Stop-word list is my own short list, not a copied one, kept in the source so results are reproducible.
