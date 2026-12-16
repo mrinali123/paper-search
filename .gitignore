@@ -1,0 +1,18 @@
+# virtual environment and Python cache
+.venv/
+__pycache__/
+*.pyc
+
+# secrets: NEVER commit these
+.env
+
+# big or generated data (we will re-create it with scripts)
+data/
+models/
+*.npy
+*.bin
+
+# editor and OS junk
+.vscode/
+.DS_Store
+Thumbs.db
