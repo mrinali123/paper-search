@@ -14,6 +14,10 @@ error from here would not work. Instead, once the limit is passed we tell the ap
 fails by itself), throw away whatever the app tries to answer, and send our own 413 when the app is done.
 
 The 413 body is a fixed sentence and never repeats anything the client sent.
+
+Some routes legitimately take bigger bodies (uploading a file). path_limits={"/session/files": 2_000_000} gives an exact
+path its own limit; every other path keeps max_bytes. Only an exact match counts ("/session/files/x" does not), so a
+small route can never inherit a big limit by accident.
 """
 import json
 
@@ -29,23 +33,27 @@ def _json_response(status, message):
 
 
 class BodyLimitMiddleware:
-    def __init__(self, app, max_bytes):
-        if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes < 1:
-            raise ValueError("max_bytes must be a positive whole number")
+    def __init__(self, app, max_bytes, path_limits=None):
+        path_limits = dict(path_limits or {})
+        for value in [max_bytes, *path_limits.values()]:
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                raise ValueError("every limit must be a positive whole number")
         self.app = app
         self.max_bytes = max_bytes
+        self.path_limits = path_limits
 
     async def __call__(self, scope, receive, send):
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
+        limit = self.path_limits.get(scope.get("path"), self.max_bytes)
         lengths = [value for name, value in scope["headers"] if name == b"content-length"]
         if len(lengths) > 1 or any(not value.isdigit() for value in lengths):
             await self._reply(send, 400, BAD_LENGTH)
             return
         declared = int(lengths[0]) if lengths else None
-        if declared is not None and declared > self.max_bytes:
+        if declared is not None and declared > limit:
             await self._reply(send, 413, TOO_LARGE)
             return
 
@@ -59,7 +67,7 @@ class BodyLimitMiddleware:
             message = await receive()
             if message["type"] == "http.request":
                 received += len(message.get("body", b""))
-                if received > self.max_bytes:
+                if received > limit:
                     exceeded = True
                     return {"type": "http.disconnect"}
             return message

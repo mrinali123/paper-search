@@ -4,6 +4,7 @@ Run from the project root (needs the dataset, the model and your GEMINI_API_KEY 
     python -m paper_search.serve
     python -m paper_search.serve --port 9000
     python -m paper_search.serve --docs          (turns on the interactive /docs page, for you while developing)
+    python -m paper_search.serve --uploads       (turns on private per-visitor uploads, see below)
 
 What happens, in this order (so a mistake fails in a moment, before the slow part):
     1. the options and the key are checked,
@@ -13,21 +14,27 @@ What happens, in this order (so a mistake fails in a moment, before the slow par
 Safety defaults:
     * It listens on 127.0.0.1 only, so only this computer can reach it. Any other address (for example 0.0.0.0, which
       means "everyone on the network") is refused unless you add --allow-public.
-    * There is NO rate limit and NO per-visitor separation yet (steps 30 and 32). Anyone who can reach /ask spends your
-      free Gemini quota, so do not use --allow-public on a network you do not trust, and do not put this online yet.
+    * There is NO rate limit yet (step 32). Anyone who can reach /ask spends your free Gemini quota, so do not use
+      --allow-public on a network you do not trust, and do not put this online yet.
     * The interactive docs are off unless you pass --docs.
+    * Private uploads are off unless you pass --uploads. When on, each visitor gets a session of their own (api.py):
+      their files and index live only in memory, are never written to disk, and are deleted after 15 idle minutes
+      (60 in all) or when the visitor ends the session. A timer here removes expired sessions every 30 seconds. At most
+      10 sessions exist at once. When a visitor asks a question, the best passages of THEIR files are sent to Google
+      Gemini; a page must tell the visitor so. The server holds a second copy of the embedding model for this.
 """
 import argparse
 import sys
 from pathlib import Path
 
-from paper_search.api import create_app
+from paper_search.api import UploadSupport, create_app
 from paper_search.data import DatasetError, load_split
 from paper_search.download_model import MODEL_DIR
 from paper_search.embed_corpus import CACHE_DIR
-from paper_search.embedder import ModelNotFoundError
+from paper_search.embedder import Embedder, ModelNotFoundError
 from paper_search.llm import LlmError, make_client
 from paper_search.search_cli import DEFAULT_ENGINE, ENGINES, build_engine
+from paper_search.sessions import SessionStore, start_reaper
 
 DEFAULT_DIR = Path(__file__).resolve().parent.parent / "data" / "scifact"
 DEFAULT_HOST = "127.0.0.1"
@@ -51,7 +58,10 @@ def build_app(args, llm=None):
         llm = make_client()
     split = load_split(args.dir, "test")
     engine = build_engine(args.engine, split.corpus, args.model_dir, args.cache_dir)
-    return create_app(engine, split.corpus, llm, enable_docs=args.docs)
+    uploads = None
+    if args.uploads:
+        uploads = UploadSupport(SessionStore(), Embedder.from_directory(args.model_dir, query_prefix=""))
+    return create_app(engine, split.corpus, llm, enable_docs=args.docs, uploads=uploads)
 
 
 def main(argv=None, llm=None, run=None):
@@ -60,6 +70,7 @@ def main(argv=None, llm=None, run=None):
     parser.add_argument("--port", type=_port, default=DEFAULT_PORT, help=f"port (default {DEFAULT_PORT})")
     parser.add_argument("--allow-public", action="store_true", help="allow a host other than this computer (read the docstring first)")
     parser.add_argument("--docs", action="store_true", help="turn on the interactive /docs page")
+    parser.add_argument("--uploads", action="store_true", help="turn on private per-visitor file uploads (read the docstring first)")
     parser.add_argument("--engine", choices=ENGINES, default=DEFAULT_ENGINE, help="search method (default: hybrid)")
     parser.add_argument("--dir", default=str(DEFAULT_DIR), help="dataset folder")
     parser.add_argument("--model-dir", default=str(MODEL_DIR), help="folder with the model files")
@@ -82,7 +93,16 @@ def main(argv=None, llm=None, run=None):
     print(f"Ready. Listening on http://{args.host}:{args.port}  (Ctrl+C to stop)")
     if args.docs:
         print(f"Interactive docs: http://{args.host}:{args.port}/docs")
-    run(app, host=args.host, port=args.port, server_header=False)
+    store = getattr(app.state, "sessions", None)
+    reaper = start_reaper(store) if store is not None else None
+    if store is not None:
+        print("Private uploads are ON: files stay in memory only; the best passages of a visitor's own files are sent "
+              "to Google Gemini when they ask a question.")
+    try:
+        run(app, host=args.host, port=args.port, server_header=False)
+    finally:
+        if reaper is not None:
+            reaper[1].set()
     return 0
 
 
