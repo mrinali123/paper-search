@@ -1,0 +1,92 @@
+{
+  "data": {
+    "base_vectors": 1000000,
+    "queries": 10000,
+    "dim": 128
+  },
+  "settings": {
+    "k": 10,
+    "m": 16,
+    "ef_construction": 200,
+    "seed": 0,
+    "metric": "l2 (squared Euclidean)"
+  },
+  "build": {
+    "seconds": 1749.1393022999982,
+    "distance_computations": 5190143414,
+    "layer_sizes": [
+      1000000,
+      61984,
+      3918,
+      236,
+      17
+    ]
+  },
+  "points": [
+    {
+      "ef": 10,
+      "recall": 0.7420800000000001,
+      "qps": 5703.865892074073,
+      "mean_ms": 0.17531969,
+      "p50_ms": 0.16670000000000001,
+      "p99_ms": 0.33690300000000006,
+      "distances_per_query": 420.4289
+    },
+    {
+      "ef": 20,
+      "recall": 0.8574700000000001,
+      "qps": 4020.2477365100685,
+      "mean_ms": 0.24874089,
+      "p50_ms": 0.24115,
+      "p99_ms": 0.4266220000000005,
+      "distances_per_query": 609.6694
+    },
+    {
+      "ef": 40,
+      "recall": 0.9374399999999999,
+      "qps": 2549.132879312375,
+      "mean_ms": 0.39229026000000006,
+      "p50_ms": 0.3871,
+      "p99_ms": 0.6282310000000007,
+      "distances_per_query": 958.3301
+    },
+    {
+      "ef": 80,
+      "recall": 0.9785200000000001,
+      "qps": 1551.0129075914574,
+      "mean_ms": 0.6447399600000001,
+      "p50_ms": 0.65245,
+      "p99_ms": 0.9532250000000004,
+      "distances_per_query": 1605.6264
+    },
+    {
+      "ef": 160,
+      "recall": 0.99459,
+      "qps": 887.7023346589157,
+      "mean_ms": 1.12650374,
+      "p50_ms": 1.15255,
+      "p99_ms": 1.6189140000000004,
+      "distances_per_query": 2771.9794
+    },
+    {
+      "ef": 320,
+      "recall": 0.9990699999999999,
+      "qps": 499.83658592578035,
+      "mean_ms": 2.0006538700000003,
+      "p50_ms": 2.05735,
+      "p99_ms": 2.955707,
+      "distances_per_query": 4812.6328
+    }
+  ],
+  "system": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "cpu_count": 16,
+    "python": "3.12.10",
+    "numpy": "2.2.6",
+    "native_abi_version": 2,
+    "git_commit": "48c473f4012101fe2cf11aa25bac08bdbe2069f5",
+    "timing": "one query at a time, one thread, through the Python wrapper"
+  }
+}

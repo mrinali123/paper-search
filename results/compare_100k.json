@@ -1,0 +1,215 @@
+{
+  "data": {
+    "base_vectors": 100000,
+    "queries": 1000,
+    "dim": 128
+  },
+  "settings": {
+    "k": 10,
+    "m": 16,
+    "ef_construction": 200,
+    "seed": 0,
+    "metric": "l2 (squared Euclidean)",
+    "recall_targets": [
+      0.9,
+      0.95,
+      0.99
+    ]
+  },
+  "libraries": {
+    "ours": {
+      "version": null,
+      "build": {
+        "seconds": 105.18598830001429,
+        "distance_computations": 399423718
+      },
+      "points": [
+        {
+          "ef": 10,
+          "recall": 0.8318,
+          "qps": 5615.296066485104,
+          "mean_ms": 0.17808500000000002,
+          "p50_ms": 0.16044999999999998,
+          "p99_ms": 0.5095339999999999,
+          "distances_per_query": 350.551
+        },
+        {
+          "ef": 20,
+          "recall": 0.9253000000000001,
+          "qps": 4474.463120356347,
+          "mean_ms": 0.2234905,
+          "p50_ms": 0.2164,
+          "p99_ms": 0.4238139999999999,
+          "distances_per_query": 515.449
+        },
+        {
+          "ef": 40,
+          "recall": 0.9760999999999999,
+          "qps": 3091.739644604528,
+          "mean_ms": 0.3234425,
+          "p50_ms": 0.31785,
+          "p99_ms": 0.664121,
+          "distances_per_query": 811.45
+        },
+        {
+          "ef": 80,
+          "recall": 0.9957999999999999,
+          "qps": 1783.8326607986896,
+          "mean_ms": 0.5605907,
+          "p50_ms": 0.54365,
+          "p99_ms": 1.07561,
+          "distances_per_query": 1333.376
+        },
+        {
+          "ef": 160,
+          "recall": 0.9996,
+          "qps": 1068.6681253274132,
+          "mean_ms": 0.9357442,
+          "p50_ms": 0.92945,
+          "p99_ms": 1.515774,
+          "distances_per_query": 2206.384
+        },
+        {
+          "ef": 320,
+          "recall": 1.0,
+          "qps": 644.7037586229128,
+          "mean_ms": 1.5511,
+          "p50_ms": 1.54765,
+          "p99_ms": 2.490993,
+          "distances_per_query": 3624.202
+        }
+      ]
+    },
+    "faiss": {
+      "version": "1.16.1",
+      "build": {
+        "seconds": 49.06795230001444,
+        "distance_computations": null
+      },
+      "points": [
+        {
+          "ef": 10,
+          "recall": 0.7911000000000001,
+          "qps": 13841.692562166501,
+          "mean_ms": 0.0722455,
+          "p50_ms": 0.06499999999999999,
+          "p99_ms": 0.20061099999999998,
+          "distances_per_query": 314.641
+        },
+        {
+          "ef": 20,
+          "recall": 0.9069,
+          "qps": 8824.349557194138,
+          "mean_ms": 0.1133228,
+          "p50_ms": 0.0997,
+          "p99_ms": 0.338728,
+          "distances_per_query": 460.581
+        },
+        {
+          "ef": 40,
+          "recall": 0.9704,
+          "qps": 5690.314856501641,
+          "mean_ms": 0.1757372,
+          "p50_ms": 0.16749999999999998,
+          "p99_ms": 0.3387909999999996,
+          "distances_per_query": 729.897
+        },
+        {
+          "ef": 80,
+          "recall": 0.9948,
+          "qps": 3584.793449578625,
+          "mean_ms": 0.2789561,
+          "p50_ms": 0.27015,
+          "p99_ms": 0.4969219999999999,
+          "distances_per_query": 1213.305
+        },
+        {
+          "ef": 160,
+          "recall": 0.9993,
+          "qps": 1952.5678317183317,
+          "mean_ms": 0.5121460999999999,
+          "p50_ms": 0.49995,
+          "p99_ms": 0.8616319999999998,
+          "distances_per_query": 2034.968
+        },
+        {
+          "ef": 320,
+          "recall": 0.9999,
+          "qps": 982.6185585791493,
+          "mean_ms": 1.0176889,
+          "p50_ms": 1.0063,
+          "p99_ms": 1.566456,
+          "distances_per_query": 3379.008
+        }
+      ]
+    }
+  },
+  "matched_recall": {
+    "0.90": {
+      "ours": {
+        "ef": 20,
+        "recall": 0.9253000000000001,
+        "qps": 4474.463120356347,
+        "mean_ms": 0.2234905
+      },
+      "faiss": {
+        "ef": 20,
+        "recall": 0.9069,
+        "qps": 8824.349557194138,
+        "mean_ms": 0.1133228
+      }
+    },
+    "0.95": {
+      "ours": {
+        "ef": 40,
+        "recall": 0.9760999999999999,
+        "qps": 3091.739644604528,
+        "mean_ms": 0.3234425
+      },
+      "faiss": {
+        "ef": 40,
+        "recall": 0.9704,
+        "qps": 5690.314856501641,
+        "mean_ms": 0.1757372
+      }
+    },
+    "0.99": {
+      "ours": {
+        "ef": 80,
+        "recall": 0.9957999999999999,
+        "qps": 1783.8326607986896,
+        "mean_ms": 0.5605907
+      },
+      "faiss": {
+        "ef": 80,
+        "recall": 0.9948,
+        "qps": 3584.793449578625,
+        "mean_ms": 0.2789561
+      }
+    }
+  },
+  "notes": [
+    "Same data, m, ef_construction, k, ef list, true answers and recall measure for every library.",
+    "One thread, one query at a time from Python, same timing code: per-call Python overhead is included for all.",
+    "Each library is a separate compiled program with its own build options (ours: -O3, no -march=native), so a speed gap is not only about the algorithm.",
+    "Distance counts come from each library's own counter: FAISS counts search only, hnswlib has none (n/a)."
+  ],
+  "system": {
+    "platform": "Windows-11-10.0.26300-SP0",
+    "machine": "AMD64",
+    "processor": "AMD64 Family 25 Model 68 Stepping 1, AuthenticAMD",
+    "cpu_count": 16,
+    "python": "3.12.10",
+    "numpy": "2.2.6",
+    "native_abi_version": 2,
+    "git_commit": "48c473f4012101fe2cf11aa25bac08bdbe2069f5",
+    "timing": "one query at a time, one thread, through the Python wrapper",
+    "libraries": {
+      "ours": null,
+      "faiss": "1.16.1"
+    }
+  },
+  "skipped": {
+    "hnswlib": "not installed; pip install hnswlib"
+  }
+}
