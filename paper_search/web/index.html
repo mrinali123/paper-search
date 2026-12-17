@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Paper search</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/app.css">
+<script src="/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the search</a>
+<div class="desk">
+
+  <header class="top">
+    <div class="plate"><h1>Paper search</h1></div>
+    <p class="lede" id="lede">Ask a question about scientific papers and get an answer with its sources.</p>
+  </header>
+
+  <main class="sheet" id="main">
+
+    <div class="tabs" role="tablist" aria-label="What to search">
+      <button class="tab" role="tab" id="tab-papers" aria-controls="panel-papers" aria-selected="true" type="button">SciFact papers</button>
+      <button class="tab" role="tab" id="tab-files" aria-controls="panel-files" aria-selected="false" tabindex="-1" type="button" hidden>Your files</button>
+    </div>
+
+    <!-- Tab 1: the public collection -->
+    <section class="panel" id="panel-papers" role="tabpanel" aria-labelledby="tab-papers">
+      <form id="papers-form" autocomplete="off">
+        <label class="field-label" for="papers-q">Your question</label>
+        <input class="line" id="papers-q" name="q" type="text" maxlength="1000" required
+               placeholder="Does vitamin D prevent fractures?">
+        <div class="actions">
+          <button class="btn primary" type="submit" value="ask">Answer with sources</button>
+          <button class="btn" type="submit" value="search">Only find papers</button>
+        </div>
+      </form>
+      <p class="fine" id="papers-note"><strong>Only find papers</strong> stays on this server.
+        <strong>Answer with sources</strong> sends your question and the best matching abstracts to Google Gemini,
+        which writes the reply.</p>
+
+      <div class="try">
+        <p class="try-title">Try one of these</p>
+        <ul class="examples" id="examples">
+          <li><button type="button" class="example">Does vitamin D supplementation reduce the risk of fractures?</button></li>
+          <li><button type="button" class="example">Do statins lower the risk of dementia?</button></li>
+          <li><button type="button" class="example">How does a BRCA1 mutation affect breast cancer risk?</button></li>
+        </ul>
+      </div>
+
+      <div class="out" id="papers-out" aria-live="polite"></div>
+    </section>
+
+    <!-- Tab 2: private uploads (only shown when the server has them switched on) -->
+    <section class="panel" id="panel-files" role="tabpanel" aria-labelledby="tab-files" hidden>
+
+      <div id="files-setup">
+        <div class="slip-notice" id="files-notice">
+          <p><strong>Read this before you add anything.</strong> When you ask a question, the best matching passages
+            from your files are sent to Google Gemini, which writes the answer. Your files are kept in this
+            server&rsquo;s memory only and are never saved to disk. They are deleted after 15 minutes without use,
+            after 60 minutes in all, or when you press <em>End session</em>. Do not add anything you are not allowed
+            to share with Google.</p>
+          <label class="check"><input type="checkbox" id="consent"> I understand, and I want to use my own files.</label>
+        </div>
+
+        <p class="field-label" id="files-label">Your files</p>
+        <div class="picker">
+          <label class="btn filebtn">Choose files
+            <input type="file" id="file-input" multiple accept=".txt,.md,.pdf" aria-describedby="files-rules">
+          </label>
+          <span class="fine inline" id="files-rules">.txt, .md or .pdf. Up to 5 files, 2&nbsp;MB each and 5&nbsp;MB in all.
+            Scanned or password-protected PDFs cannot be read.</span>
+        </div>
+        <ul class="chosen" id="file-list" aria-label="Chosen files"></ul>
+        <div class="actions">
+          <button class="btn primary" type="button" id="upload-btn" disabled>Upload and index</button>
+        </div>
+        <p class="status" id="files-status" role="status"></p>
+      </div>
+
+      <div id="files-ready" hidden>
+        <p class="ready-line" id="ready-line"></p>
+        <form id="files-form" autocomplete="off">
+          <label class="field-label" for="files-q">Your question about these files</label>
+          <input class="line" id="files-q" name="q" type="text" maxlength="1000" required
+                 placeholder="What does the report conclude?">
+          <div class="actions">
+            <button class="btn primary" type="submit">Answer from my files</button>
+            <button class="btn" type="button" id="end-btn">End session and delete my files</button>
+          </div>
+        </form>
+        <p class="fine" id="session-clock"></p>
+        <div class="out" id="files-out" aria-live="polite"></div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="foot">
+    <p>Papers come from SciFact (Wadden et al., 2020), shared under CC BY-NC 2.0 for non-commercial use.
+      Search combines keyword matching with a small meaning-based model.</p>
+    <p>Answers are written by Google Gemini. The citation check compares words between each sentence and the source it
+      cites; it cannot tell whether a claim is true.</p>
+  </footer>
+
+</div>
+</body>
+</html>

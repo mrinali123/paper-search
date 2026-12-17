@@ -5,6 +5,10 @@ Run from the project root (needs the dataset, the model and your GEMINI_API_KEY 
     python -m paper_search.serve --port 9000
     python -m paper_search.serve --docs          (turns on the interactive /docs page, for you while developing)
     python -m paper_search.serve --uploads       (turns on private per-visitor uploads, see below)
+    python -m paper_search.serve --no-ui         (API only: no web page)
+
+Open the web page at http://127.0.0.1:8000/ once it says "Ready" (the page is served by ui.py from the files in
+paper_search/web/, read once at start-up; a missing or broken page file stops the start with a clear message).
 
 What happens, in this order (so a mistake fails in a moment, before the slow part):
     1. the options and the key are checked,
@@ -35,6 +39,7 @@ from paper_search.embedder import Embedder, ModelNotFoundError
 from paper_search.llm import LlmError, make_client
 from paper_search.search_cli import DEFAULT_ENGINE, ENGINES, build_engine
 from paper_search.sessions import SessionStore, start_reaper
+from paper_search.ui import UiError, add_ui_routes, load_pages
 
 DEFAULT_DIR = Path(__file__).resolve().parent.parent / "data" / "scifact"
 DEFAULT_HOST = "127.0.0.1"
@@ -61,7 +66,10 @@ def build_app(args, llm=None):
     uploads = None
     if args.uploads:
         uploads = UploadSupport(SessionStore(), Embedder.from_directory(args.model_dir, query_prefix=""))
-    return create_app(engine, split.corpus, llm, enable_docs=args.docs, uploads=uploads)
+    app = create_app(engine, split.corpus, llm, enable_docs=args.docs, uploads=uploads)
+    if not args.no_ui:
+        add_ui_routes(app)
+    return app
 
 
 def main(argv=None, llm=None, run=None):
@@ -71,6 +79,7 @@ def main(argv=None, llm=None, run=None):
     parser.add_argument("--allow-public", action="store_true", help="allow a host other than this computer (read the docstring first)")
     parser.add_argument("--docs", action="store_true", help="turn on the interactive /docs page")
     parser.add_argument("--uploads", action="store_true", help="turn on private per-visitor file uploads (read the docstring first)")
+    parser.add_argument("--no-ui", action="store_true", help="do not serve the web page (API only)")
     parser.add_argument("--engine", choices=ENGINES, default=DEFAULT_ENGINE, help="search method (default: hybrid)")
     parser.add_argument("--dir", default=str(DEFAULT_DIR), help="dataset folder")
     parser.add_argument("--model-dir", default=str(MODEL_DIR), help="folder with the model files")
@@ -82,8 +91,10 @@ def main(argv=None, llm=None, run=None):
               "Use the default (this computer only), or add --allow-public if you really mean it.", file=sys.stderr)
         return 1
     try:
+        if not args.no_ui:
+            load_pages()          # a missing or broken page file stops the start now, before the slow loading
         app = build_app(args, llm)
-    except (ValueError, LlmError, DatasetError, ModelNotFoundError) as e:
+    except (ValueError, LlmError, DatasetError, ModelNotFoundError, UiError) as e:
         print(f"ERROR: {e}", file=sys.stderr)
         return 1
 
@@ -91,6 +102,8 @@ def main(argv=None, llm=None, run=None):
         import uvicorn
         run = uvicorn.run
     print(f"Ready. Listening on http://{args.host}:{args.port}  (Ctrl+C to stop)")
+    if not args.no_ui:
+        print(f"Web page: http://{args.host}:{args.port}/")
     if args.docs:
         print(f"Interactive docs: http://{args.host}:{args.port}/docs")
     store = getattr(app.state, "sessions", None)

@@ -1,0 +1,202 @@
+/* Paper search. A reading-room look: a grey-green desk, an off-white sheet with a ruled margin, catalogue slips
+   and rubber-stamped citation numbers. Fonts are the ones already on the visitor's computer (no downloads).
+   Colours (all on the :root line below):
+     desk   the table the sheet lies on        ink     text           stamp   library-stamp blue (links, numbers)
+     sheet  the paper                          rule    thin lines     brick   a pencil-red, only for warnings
+     marker the highlighter for a picked source                                                              */
+
+:root {
+  --desk: #bcc6b6;
+  --sheet: #f5f6ef;
+  --slip: #fbfbf6;
+  --ink: #1f2b33;
+  --ink-soft: #485860;
+  --rule: #a9b3a4;
+  --stamp: #2b3f93;
+  --stamp-deep: #1d2c6b;
+  --brick: #9c3328;
+  --marker: #ebe48f;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", "Hoefler Text", Georgia, serif;
+  --typed: "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --gutter: 4.2rem;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+html { font-size: 100%; -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--desk);
+  color: var(--ink);
+  font-family: var(--serif);
+  font-size: 1.125rem;
+  line-height: 1.6;
+}
+
+.skip { position: absolute; left: -999px; top: 0; background: var(--ink); color: var(--sheet); padding: .5rem 1rem; z-index: 5; }
+.skip:focus { left: 0; }
+
+.desk { padding: 2.2rem 1rem 3rem; }
+.top, .sheet, .foot { max-width: 52rem; margin-left: auto; margin-right: auto; }
+
+/* The drawer label */
+.top { margin-bottom: 1.5rem; }
+.plate {
+  display: inline-block;
+  background: var(--slip);
+  border: 3px double var(--ink);
+  padding: .35rem 1.5rem .45rem;
+  transform: rotate(-.5deg);
+}
+h1 { margin: 0; font-size: 2.3rem; font-weight: 600; letter-spacing: .01em; line-height: 1.2; }
+.lede { margin: .9rem 0 0; max-width: 38rem; color: var(--ink); }
+
+/* The sheet and its tabs */
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding-left: 1rem; position: relative; z-index: 1; }
+.tab {
+  font: inherit; font-size: 1rem; color: var(--ink);
+  background: #a5b09f; border: 1px solid var(--ink); border-bottom: 0;
+  padding: .45rem 1.1rem .4rem; cursor: pointer; margin-bottom: 0;
+}
+.tab:hover { background: #b2bcac; }
+.tab[aria-selected="true"] { background: var(--sheet); font-weight: 600; padding-bottom: .55rem; margin-bottom: -1px; }
+
+.sheet { position: relative; }
+.panel {
+  position: relative;
+  background: var(--sheet);
+  border: 1px solid var(--ink);
+  padding: 1.6rem 1.6rem 2.2rem var(--gutter);
+}
+.panel::before { /* the ruled margin */
+  content: ""; position: absolute; top: 0; bottom: 0; left: calc(var(--gutter) - 1rem);
+  border-left: 1px solid var(--stamp); opacity: .55;
+}
+
+.field-label { display: block; margin: 0; font-size: 1rem; font-style: italic; color: var(--ink-soft); }
+
+.line {
+  display: block; width: 100%;
+  font: inherit; font-size: 1.3rem; color: var(--ink);
+  background: transparent; border: 0; border-bottom: 2px solid var(--ink); border-radius: 0;
+  padding: .35rem 0 .3rem; margin-top: .15rem;
+}
+.line::placeholder { color: #5f6e73; font-style: italic; }
+.line:focus { outline: 2px solid var(--stamp); outline-offset: 3px; border-bottom-color: var(--stamp); }
+
+.actions { display: flex; flex-wrap: wrap; gap: .7rem; margin-top: 1.1rem; }
+
+.btn {
+  font: inherit; font-size: 1rem; line-height: 1.2; color: var(--ink);
+  background: var(--slip); border: 2px solid var(--ink); border-radius: 0;
+  padding: .6rem 1.15rem; cursor: pointer; display: inline-block;
+}
+.btn:hover { background: #fff; }
+.btn:active { transform: translateY(1px); }
+.btn.primary { background: var(--stamp); border-color: var(--stamp-deep); color: #fff; }
+.btn.primary:hover { background: var(--stamp-deep); }
+.btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+.btn:focus-visible, .tab:focus-visible, .example:focus-visible, .stamp:focus-visible, .check input:focus-visible,
+.chosen button:focus-visible { outline: 2px solid var(--stamp); outline-offset: 3px; }
+.filebtn { position: relative; }
+.filebtn input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: pointer; }
+.filebtn:focus-within { outline: 2px solid var(--stamp); outline-offset: 3px; }
+
+.fine { margin: 1rem 0 0; font-size: .92rem; color: var(--ink-soft); max-width: 40rem; line-height: 1.5; }
+.fine.inline { margin: 0; }
+.fine strong { color: var(--ink); font-weight: 600; }
+
+/* Example questions: plain underlined lines, like entries in an index */
+.try { margin-top: 1.5rem; }
+.try-title { margin: 0 0 .2rem; font-size: 1rem; font-style: italic; color: var(--ink-soft); }
+.examples { list-style: none; margin: 0; padding: 0; }
+.example {
+  font: inherit; font-size: 1rem; text-align: left; color: var(--stamp);
+  background: none; border: 0; padding: .25rem 0; cursor: pointer;
+  text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px;
+}
+.example:hover { color: var(--stamp-deep); text-decoration-thickness: 2px; }
+
+/* The notice before uploads: a slip with a cut line round it */
+.slip-notice {
+  background: var(--slip); border: 1.5px dashed var(--ink-soft);
+  padding: .9rem 1.1rem 1rem; margin-bottom: 1.5rem; font-size: 1rem; line-height: 1.55;
+}
+.slip-notice p { margin: 0 0 .8rem; }
+.check { display: flex; gap: .55rem; align-items: flex-start; cursor: pointer; font-weight: 600; }
+.check input { margin-top: .4rem; width: 1.05rem; height: 1.05rem; accent-color: var(--stamp); flex: none; }
+
+.picker { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .9rem; margin-top: .35rem; }
+.chosen { list-style: none; margin: .9rem 0 0; padding: 0; }
+.chosen li { display: flex; justify-content: space-between; gap: 1rem; align-items: baseline; padding: .3rem 0; border-bottom: 1px dotted var(--rule); }
+.chosen .size { color: var(--ink-soft); font-size: .9rem; white-space: nowrap; }
+.chosen .name { overflow-wrap: anywhere; }
+.chosen button { font: inherit; font-size: .9rem; color: var(--brick); background: none; border: 0; cursor: pointer; text-decoration: underline; padding: 0 0 0 .8rem; }
+
+.status { min-height: 1.6rem; margin: 1rem 0 0; font-size: 1rem; }
+.working::after { content: "\2588"; margin-left: .25rem; animation: blink 1s steps(2, start) infinite; color: var(--stamp); }
+@keyframes blink { to { visibility: hidden; } }
+
+.ready-line { margin: 0 0 1.2rem; font-size: 1rem; color: var(--ink-soft); overflow-wrap: anywhere; }
+
+/* Results: catalogue slips with the number in the margin */
+.out { margin-top: 1.8rem; }
+.problem { margin: 0; color: var(--brick); font-weight: 600; }
+.empty { margin: 0; color: var(--ink-soft); font-style: italic; }
+.out-title { margin: 0 0 .4rem; font-size: 1rem; font-style: italic; font-weight: 400; color: var(--ink-soft); }
+.slips { list-style: none; margin: 0; padding: 0; }
+.slip { position: relative; padding: .85rem 0 .9rem; border-bottom: 1px dotted var(--rule); transition: background-color .5s; }
+.slip:first-child { border-top: 1px dotted var(--rule); }
+.slip-no {
+  position: absolute; left: calc(var(--gutter) * -1 + .9rem); width: 2.1rem; top: 1.05rem;
+  text-align: right; font-family: var(--typed); font-size: .85rem; color: var(--ink-soft);
+}
+.slip-title { margin: 0; font-size: 1.1rem; font-weight: 600; line-height: 1.35; }
+.slip-text { margin: .25rem 0 0; font-size: .98rem; color: var(--ink-soft); line-height: 1.5; }
+.slip-id { margin: .2rem 0 0; font-family: var(--typed); font-size: .8rem; color: var(--ink-soft); }
+.sources .slip-no { color: var(--stamp); font-weight: 700; }
+.slip.hit { background: var(--marker); }
+
+/* An answer: the typed sheet */
+.typed { background: var(--slip); border: 1px solid var(--rule); padding: 1.1rem 1.3rem 1.2rem; }
+.answer-text { margin: .1rem 0 0; font-size: 1.13rem; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
+.stamp {
+  display: inline-block; min-width: 1.55em; padding: 0 .3em; margin: 0 .12em;
+  font-family: var(--typed); font-size: .76em; line-height: 1.35; text-align: center;
+  color: var(--stamp); background: transparent; border: 1.5px solid var(--stamp); border-radius: 2px;
+  vertical-align: .14em; cursor: pointer;
+}
+.stamp.r0 { transform: rotate(-2deg); }
+.stamp.r1 { transform: rotate(1.5deg); }
+.stamp.r2 { transform: rotate(-.5deg); }
+.stamp:hover { background: var(--stamp); color: #fff; }
+
+.verdict { margin: 1rem 0 0; font-size: .95rem; line-height: 1.5; color: var(--ink-soft); }
+.verdict strong { color: var(--ink); }
+.verdict.warn strong { color: var(--brick); }
+.flags { margin: .5rem 0 0; padding-left: 1.2rem; font-size: .92rem; color: var(--ink-soft); }
+.flags li { margin: .25rem 0; overflow-wrap: anywhere; }
+.sources-wrap { margin-top: 1.5rem; }
+
+.foot { margin-top: 1.8rem; font-size: .88rem; line-height: 1.5; color: var(--ink); }
+.foot p { margin: 0 0 .5rem; max-width: 42rem; }
+
+@media (max-width: 40rem) {
+  :root { --gutter: 2.7rem; }
+  body { font-size: 1.05rem; }
+  .desk { padding: 1.2rem .6rem 2.2rem; }
+  h1 { font-size: 1.8rem; }
+  .panel { padding: 1.2rem 1rem 1.8rem var(--gutter); }
+  .slip-no { width: 1.4rem; left: calc(var(--gutter) * -1 + .1rem); }
+  .line { font-size: 1.15rem; }
+  .actions .btn { flex: 1 1 100%; }
+  .typed { padding: .9rem .9rem 1rem; }
+  .tabs { padding-left: .3rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .working::after { animation: none; }
+  .slip { transition: none; }
+  .btn:active { transform: none; }
+}
