@@ -7,6 +7,8 @@ from unittest import mock
 
 from paper_search import ask as module
 from paper_search.ask import format_answer, main
+from paper_search.checked_answer import CheckedAnswer
+from paper_search.citations import check_citations
 from paper_search.llm import LlmError, LlmReply, MissingKeyError
 from paper_search.rag import RagAnswer
 from paper_search.rag_prompt import NO_ANSWER, Passage
@@ -48,7 +50,9 @@ class CommandTests(AskCase):
         self.assertIn("Answer:\nStatins lower cholesterol [1].", out)
         self.assertIn("Sources:\n[1] [a] A", out)
         self.assertIn("sent to Google Gemini", out)
-        self.assertIn("citations are not verified yet", out)
+        self.assertNotIn("not verified yet", out)
+        self.assertIn("Citation check: passed", out)
+        self.assertIn("compares words, not meaning", out)
         self.assertEqual(len(llm.prompts), 1)
         self.assertIn("What lowers cholesterol?", llm.prompts[0])
         self.assertIn("statins lower cholesterol", llm.prompts[0])
@@ -69,8 +73,8 @@ class CommandTests(AskCase):
 
     def test_the_default_number_of_sources_is_five_and_eight_is_allowed(self):
         seen = []
-        real = module.answer_question
-        with mock.patch.object(module, "answer_question", lambda *a, **kw: seen.append(kw["max_passages"]) or real(*a, **kw)):
+        real = module.answer_and_check
+        with mock.patch.object(module, "answer_and_check", lambda *a, **kw: seen.append(kw["max_passages"]) or real(*a, **kw)):
             self.assertEqual(self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm())[0], 0)
             self.assertEqual(self.run_cli("--top", "8", "--engine", "bm25", "cholesterol", llm=FakeLlm())[0], 0)
         self.assertEqual(seen, [5, 8])
@@ -83,15 +87,38 @@ class CommandTests(AskCase):
         self.assertIn("nothing was sent to the LLM", out)
         self.assertNotIn("sent to Google", out)
         self.assertNotIn("Sources:", out)
+        self.assertNotIn("Citation check", out)
 
     def test_a_refusal_and_a_cut_off_answer_are_noted(self):
         _, out, _ = self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm(NO_ANSWER))
         self.assertIn("do not contain the answer", out)
+        self.assertNotIn("Citation check", out)
+        self.assertNotIn("compares words", out)
         _, out, _ = self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm(truncated=True))
         self.assertIn("may be cut off", out)
         _, out, _ = self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm())
         self.assertNotIn("do not contain the answer", out)
         self.assertNotIn("may be cut off", out)
+
+    def test_flagged_sentences_are_listed_with_their_reasons(self):
+        text = "Statins lower cholesterol [1]. Zebras gallop wildly [1]. Statins lower cholesterol. Statins lower cholesterol [9]."
+        code, out, err = self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm(text))
+        self.assertEqual((code, err), (0, ""))
+        self.assertIn("Citation check: 3 problems found", out)
+        self.assertIn("- the cited sources contain only 0% of its words (the check needs 80%): Zebras gallop wildly [1].", out)
+        self.assertIn("- no citation: Statins lower cholesterol.", out)
+        self.assertIn("- cites a source number that does not exist: Statins lower cholesterol [9].", out)
+        self.assertNotIn("Citation check: passed", out)
+        self.assertIn("compares words, not meaning", out)
+
+    def test_one_problem_is_not_called_problems(self):
+        _, out, _ = self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm("Zebras gallop wildly [1]."))
+        self.assertIn("Citation check: 1 problem found", out)
+
+    def test_the_check_comes_after_the_sources_and_before_the_notes(self):
+        _, out, _ = self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm("Zebras gallop wildly [1]."))
+        self.assertLess(out.index("Sources:"), out.index("Citation check"))
+        self.assertLess(out.index("Citation check"), out.index("sent to Google Gemini"))
 
     def test_an_llm_error_is_a_clean_error(self):
         code, out, err = self.run_cli("--engine", "bm25", "cholesterol", llm=FakeLlm(error=LlmError("the key was rejected")))
@@ -161,33 +188,58 @@ class CheckedFirstTests(AskCase):
 
 
 class FormatTests(unittest.TestCase):
-    def answer(self, **changes):
-        fields = dict(question="Q?", text="An answer [1].", passages=(Passage(1, "d1", "Title one", "x"),),
-                      refused=False, truncated=False, llm_called=True)
+    def checked(self, text="Title one [1].", **changes):
+        passages = changes.pop("passages", (Passage(1, "d1", "Title one", "x"),))
+        fields = dict(question="Q?", text=text, passages=passages, refused=False, truncated=False, llm_called=True)
         fields.update(changes)
-        return RagAnswer(**fields)
+        answer = RagAnswer(**fields)
+        return CheckedAnswer(answer, check_citations(answer.text, answer.passages))
 
     def test_layout(self):
-        text = format_answer(self.answer())
-        self.assertTrue(text.startswith("Question: Q?\n\nAnswer:\nAn answer [1].\n\nSources:\n[1] [d1] Title one\n\n"))
+        text = format_answer(self.checked())
+        self.assertTrue(text.startswith("Question: Q?\n\nAnswer:\nTitle one [1].\n\nSources:\n[1] [d1] Title one\n\n"))
 
     def test_long_titles_are_cut(self):
-        text = format_answer(self.answer(passages=(Passage(1, "d1", "T" * 200, "x"),)))
+        text = format_answer(self.checked(passages=(Passage(1, "d1", "T" * 200, "x"),)))
         self.assertIn("[1] [d1] " + "T" * 87 + "...\n", text)
 
     def test_a_title_of_exactly_the_width_is_not_cut(self):
-        text = format_answer(self.answer(passages=(Passage(1, "d1", "T" * 90, "x"),)))
+        text = format_answer(self.checked(passages=(Passage(1, "d1", "T" * 90, "x"),)))
         self.assertIn("[1] [d1] " + "T" * 90 + "\n", text)
 
-    def test_the_two_standing_notes_appear_only_when_the_llm_was_called(self):
-        self.assertIn("sent to Google Gemini", format_answer(self.answer()))
-        text = format_answer(self.answer(passages=(), llm_called=False, refused=True, text=NO_ANSWER))
+    def test_the_standing_notes_appear_only_when_the_llm_was_called(self):
+        self.assertIn("sent to Google Gemini", format_answer(self.checked()))
+        text = format_answer(self.checked(NO_ANSWER, passages=(), llm_called=False, refused=True))
         self.assertNotIn("Google", text)
         self.assertNotIn("Sources:", text)
+        self.assertNotIn("Citation check", text)
         self.assertIn("nothing was sent to the LLM", text)
 
+    def test_a_passed_check_says_so_with_the_threshold_of_the_report(self):
+        text = format_answer(self.checked())
+        self.assertIn("Citation check: passed (every claim cites a listed source holding at least 80% of its words).", text)
+        self.assertNotIn("problem", text)
+
+    def test_a_weak_sentence_shows_its_support_as_a_whole_percent(self):
+        passages = (Passage(1, "d1", "Aspirin", "Aspirin lowers PGE2 in cells"),)
+        text = format_answer(self.checked("Aspirin lowers insulin in blood glucose [1].", passages=passages))
+        self.assertIn("- the cited sources contain only 40% of its words (the check needs 80%): "
+                      "Aspirin lowers insulin in blood glucose [1].", text)
+
+    def test_a_sentence_with_two_problems_is_listed_twice(self):
+        text = format_answer(self.checked("Zebras gallop wildly [9][1]."))
+        self.assertIn("Citation check: 2 problems found", text)
+        self.assertIn("- cites a source number that does not exist: Zebras gallop wildly [9][1].", text)
+        self.assertIn("- the cited sources contain only 0% of its words (the check needs 80%): Zebras gallop wildly [9][1].", text)
+
+    def test_a_refusal_has_no_check_lines_and_no_words_note(self):
+        text = format_answer(self.checked(NO_ANSWER, refused=True))
+        self.assertIn("do not contain the answer", text)
+        self.assertNotIn("Citation check", text)
+        self.assertNotIn("compares words", text)
+
     def test_output_is_plain_ascii_apart_from_the_answer_and_titles(self):
-        format_answer(self.answer(text="plain", passages=())).encode("ascii")
+        format_answer(self.checked("plain", passages=())).encode("ascii")
 
 
 if __name__ == "__main__":
