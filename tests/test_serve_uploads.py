@@ -102,7 +102,7 @@ class UploadFlagTests(unittest.TestCase):
         self.assertIs(reaper.call_args.args[0], runner.calls[0][0].state.sessions)
 
     def test_the_server_allows_the_agreed_number_of_sessions(self):
-        client = TestClient(start(["--uploads"])[1].calls[0][0])
+        client = TestClient(start(["--uploads", "--no-rate-limit"])[1].calls[0][0])   # CHANGED in step 32
         codes = [client.post("/session").status_code for _ in range(11)]
         self.assertEqual(codes, [201] * 10 + [503])
 

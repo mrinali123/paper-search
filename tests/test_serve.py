@@ -54,7 +54,7 @@ class StartTests(unittest.TestCase):
         self.assertEqual(code, 0)
         self.assertEqual(len(runner.calls), 1)
         _, kwargs = runner.calls[0]
-        self.assertEqual(kwargs, {"host": "127.0.0.1", "port": 8000, "server_header": False})
+        self.assertEqual(kwargs, {"host": "127.0.0.1", "port": 8000, "server_header": False, "proxy_headers": False})   # CHANGED in step 32
         self.assertIn("Ready. Listening on http://127.0.0.1:8000", out)
         self.assertNotIn("/docs", out)
         self.assertEqual(err, "")
@@ -184,7 +184,7 @@ class DefaultRunnerTests(unittest.TestCase):
              contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(serve.main([], llm=FakeLlm()), 0)
         uvicorn_run.assert_called_once()
-        self.assertEqual(uvicorn_run.call_args.kwargs, {"host": "127.0.0.1", "port": 8000, "server_header": False})
+        self.assertEqual(uvicorn_run.call_args.kwargs, {"host": "127.0.0.1", "port": 8000, "server_header": False, "proxy_headers": False})   # CHANGED in step 32
 
     def test_the_defaults_are_the_agreed_ones(self):
         self.assertEqual((serve.DEFAULT_HOST, serve.DEFAULT_PORT), ("127.0.0.1", 8000))

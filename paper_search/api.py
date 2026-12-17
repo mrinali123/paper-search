@@ -33,8 +33,13 @@ Safety rules, each of them tested:
   * Searches run one at a time (a lock around the engine): the search code was never proven safe for two threads at
     once, and a search takes milliseconds, so waiting is cheap. The slow part, the LLM call, still runs in parallel.
 
-NOT done here yet (later steps, do not put this on the internet before them): rate limiting (step 32: /ask spends
-the free Gemini quota, and anyone can open sessions up to the limit). The server command is serve.py.
+Step 32 adds PROTECTION, only when create_app is given `limits` (off by default, so tests and tools can use a plain app):
+  * Rate limits per visitor and for the whole site (limits.py, rate_limit.py). A request over a limit gets 429 (or 503
+    when the whole site has used its Gemini allowance) with a Retry-After header.
+  * An answer cache (answer_cache.py) for the PUBLIC /ask only: the same question again costs no Gemini call and uses
+    none of the allowance. /session/ask never touches the cache, because those answers are private. /ask answers say
+    "X-Cache: hit" or "X-Cache: miss" in a header when a cache is on.
+Do not put this on the internet without them. The server command is serve.py.
 """
 import dataclasses
 import logging
@@ -47,10 +52,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from paper_search.answer_cache import cache_key, cacheable
 from paper_search.body_limit import BodyLimitMiddleware
 from paper_search.checked_answer import answer_and_check
+from paper_search.limits import RateLimiter
 from paper_search.llm import LlmError
 from paper_search.rag import clean_question
+from paper_search.rate_limit import RateLimitMiddleware, check_llm
 from paper_search.rag_prompt import DEFAULT_PASSAGES, MAX_PASSAGES, MAX_QUESTION_CHARS
 from paper_search.sessions import (IDLE_SECONDS, MAX_AGE_SECONDS, SessionLimitError, SessionNotFound, SessionStateError,
                                    StoreFull)
@@ -196,7 +204,7 @@ def _session_error(error):
     return None
 
 
-def _add_upload_routes(app, support, llm):
+def _add_upload_routes(app, support, llm, llm_guard):
     store, embedder = support.store, support.embedder
     index_slot = threading.Semaphore(1)         # one indexing run at a time: it uses the model and a lot of time
 
@@ -256,6 +264,9 @@ def _add_upload_routes(app, support, llm):
             index = store.get_index(_bearer(http))
         except (SessionNotFound, SessionStateError) as e:
             return _session_error(e)
+        refused = llm_guard(http)               # only after the session is known to be real: bad tokens use up nothing
+        if refused is not None:
+            return refused
         try:
             checked = answer_and_check(request.question, index.engine, index.corpus, llm, max_passages=request.top_k)
         except LlmError as e:
@@ -272,16 +283,33 @@ def _add_upload_routes(app, support, llm):
         return Response(status_code=204, headers={"Cache-Control": "no-store"})
 
 
-def create_app(engine, corpus, llm, enable_docs=False, max_body_bytes=MAX_BODY_BYTES, uploads=None):
+def create_app(engine, corpus, llm, enable_docs=False, max_body_bytes=MAX_BODY_BYTES, uploads=None,
+               limits=None, limiter=None, cache=None):
     """The FastAPI app. engine.search(query, k) -> [(doc_id, score)]; llm.generate(prompt) -> reply with .text.
 
-    uploads: an UploadSupport to switch on private per-visitor uploads (see the module docstring); None leaves them off."""
+    uploads: an UploadSupport to switch on private per-visitor uploads (see the module docstring); None leaves them off.
+    limits: a limits.Limits to switch on rate limiting; None leaves it off. limiter: the RateLimiter to count with
+            (a new one if not given; tests pass one with their own clock).
+    cache: an answer_cache.AnswerCache for the public /ask; None leaves caching off."""
+    if limiter is not None and limits is None:
+        raise ValueError("a limiter needs limits")
+    if limits is not None and limiter is None:
+        limiter = RateLimiter()
     engine = _OneAtATime(engine)
     app = FastAPI(title="paper-search", docs_url="/docs" if enable_docs else None, redoc_url=None,
                   openapi_url="/openapi.json" if enable_docs else None)
 
     app.add_middleware(BodyLimitMiddleware, max_bytes=max_body_bytes,
                        path_limits={UPLOAD_PATH: MAX_FILE_BYTES} if uploads is not None else None)
+    if limits is not None:                      # added last, so it is the outermost: floods are turned away first
+        app.add_middleware(RateLimitMiddleware, limiter=limiter, limits=limits)
+        app.state.limiter = limiter
+    if cache is not None:
+        app.state.cache = cache
+
+    def llm_guard(http):
+        """None if a call to Gemini may go ahead, otherwise the refusal to send (rate_limit.check_llm)."""
+        return None if limits is None else check_llm(limiter, limits, http.scope)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(request: Request, error: RequestValidationError):
@@ -311,16 +339,32 @@ def create_app(engine, corpus, llm, enable_docs=False, max_body_bytes=MAX_BODY_B
         return SearchResponse(query=request.query, results=results)
 
     @app.post("/ask", response_model=AskResponse)
-    def ask(request: AskRequest):
+    def ask(request: AskRequest, http: Request, response: Response):
+        key = cache_key(request.question, request.top_k)
+        if cache is not None:
+            saved = cache.get(key)
+            if saved is not None:               # no Gemini call, so nothing is taken from anybody's allowance
+                saved["question"] = request.question
+                response.headers["X-Cache"] = "hit"
+                return saved
+        refused = llm_guard(http)
+        if refused is not None:
+            return refused
         try:
             checked = answer_and_check(request.question, engine, corpus, llm, max_passages=request.top_k)
         except LlmError as e:
             log.warning("the LLM call failed: %s", type(e).__name__)
             return JSONResponse(status_code=502, content={"error": LLM_FAILED})
-        return _ask_response(checked)
+        answer = _ask_response(checked)
+        if cache is not None:
+            response.headers["X-Cache"] = "miss"
+            data = answer.model_dump()
+            if cacheable(data):
+                cache.put(key, data)
+        return answer
 
     if uploads is not None:
         app.state.sessions = uploads.store
-        _add_upload_routes(app, uploads, llm)
+        _add_upload_routes(app, uploads, llm, llm_guard)
 
     return app
