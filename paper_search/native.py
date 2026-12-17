@@ -18,7 +18,7 @@ import numpy as np
 
 from paper_search.build_native import BUILD_DIR, library_filename
 
-EXPECTED_ABI_VERSION = 1  # must match PS_ABI_VERSION in the C++ source
+EXPECTED_ABI_VERSION = 2  # must match PS_ABI_VERSION in the C++ source
 OK = 0
 NULL_POINTER = 1
 EMPTY_VECTOR = 2

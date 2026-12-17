@@ -6,8 +6,8 @@
 // function reports problems through its return value (0 = success) and writes results through
 // pointers the caller owns.
 //
-// Step 18 holds only the two distance functions that the HNSW search will call millions of
-// times. The HNSW index itself is added on top of this in the next step.
+// This file holds the two distance functions (used for testing the Python <-> C++ boundary) and
+// includes the interface to the HNSW index, hnsw_c_api.hpp, which defines the ps_hnsw_* functions.
 //
 // Build: python -m paper_search.build_native
 
@@ -19,9 +19,11 @@
 #define PS_EXPORT extern "C" __attribute__((visibility("default")))
 #endif
 
+#include "hnsw_c_api.hpp"
+
 // Bump this whenever a function signature or meaning changes. native.py refuses to use a library
 // whose number differs, so a stale build fails loudly instead of misbehaving.
-static const int PS_ABI_VERSION = 1;
+static const int PS_ABI_VERSION = 2;
 
 // Return codes shared with native.py.
 enum {
