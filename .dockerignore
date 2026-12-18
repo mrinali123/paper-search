@@ -1,0 +1,26 @@
+# Nothing in this list is ever copied into the image.
+# Secrets and local settings
+.env
+.env.*
+!.env.example
+# Git and CI files
+.git
+.gitignore
+.github
+# Local Python environments and junk
+.venv
+venv
+**/__pycache__
+**/*.pyc
+# Things the image downloads or builds for itself
+data
+models
+build
+# Your own results, notes and test files (the dataset-derived ones must never ship)
+results
+demo.txt
+try.txt
+**/*.jsonl
+# Not needed to run the server
+tests
+README.md

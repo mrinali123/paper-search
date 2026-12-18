@@ -1,0 +1,25 @@
+# Runs the whole test suite on GitHub's computers for every push to main and every pull request.
+# The tests need no dataset, no model and no API key (they use small fake data and a fake Gemini),
+# so nothing secret is needed here and the job gets read-only access to the repository.
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  unit-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - run: python -m unittest discover -s tests -t .
